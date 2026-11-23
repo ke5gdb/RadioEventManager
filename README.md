@@ -128,8 +128,8 @@ The default is the OpenStreetMap credit alone.
 `rem_shared`) and keeps its own SQLite database. It serves the public SAG request form at
 `/e/{portal_token}`, each requester's live status page at `/s/{status_token}`, the volunteer map at
 `/map`, and driver links at `/d/{token}`. The Pi pushes the event to it and pulls submissions and
-driver actions over `/sync/*` (protocol: `rem_shared/sync.py`). Deployment with Docker and Caddy is
-in [`docs/portal-setup.md`](docs/portal-setup.md).
+driver actions over `/sync/*` (protocol: `rem_shared/sync.py`). Deployment with Docker and Caddy,
+or behind an existing nginx (Docker or systemd), is in [`docs/portal-setup.md`](docs/portal-setup.md).
 
     PORTAL_SYNC_SECRET=<same as REM_PORTAL_SYNC_SECRET on the Pi> uv run rem-portal run --port 8090
 
@@ -144,7 +144,7 @@ Settings use the `PORTAL_` prefix:
 | `PORTAL_DATABASE_URL` | Default `sqlite:///./data/portal.db`. |
 | `PORTAL_SYNC_SECRET` | Shared secret. When empty, `/sync/*` returns 503. |
 | `PORTAL_TILE_URL`, `PORTAL_TILE_ATTRIBUTION` | Tiles and credit for the portal's maps. |
-| `PORTAL_TRUST_PROXY_HEADERS` | Set it behind Caddy so rate limits use the client IP. Never set it if the portal is reachable without a proxy. |
+| `PORTAL_TRUST_PROXY_HEADERS` | Set it behind Caddy or nginx so rate limits use the client IP (the last `X-Forwarded-For` entry; the proxy must overwrite that header). Never set it if the portal is reachable without a proxy. |
 | `PORTAL_RATE_LIMIT_COUNT`, `PORTAL_RATE_LIMIT_WINDOW_MIN` | Per-IP limit, default 3 per 10 min. |
 | `PORTAL_TEST_MODE` | Default false; a global override (see below). |
 | `PORTAL_PURGE_AFTER_HOURS` | Default 24: card details are purged from the VPS this long after completion. |

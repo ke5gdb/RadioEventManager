@@ -1,0 +1,24 @@
+# VPS field relay for hosts that already run nginx (no Caddy). The portal listens on the loopback
+# interface only; nginx on the host terminates HTTPS and proxies to it (see nginx-portal.conf).
+#   cp portal.env.example .env && edit .env (PORTAL_DOMAIN is not used here), then:
+#   docker compose -f docker-compose.nginx.yml up -d --build
+services:
+  portal:
+    build:
+      context: ../..
+      dockerfile: deploy/portal/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Only nginx on this host can reach the portal (127.0.0.1 below), and nginx overwrites
+      # X-Forwarded-For with the real client address, so the per-IP rate limit can trust it.
+      PORTAL_TRUST_PROXY_HEADERS: "true"
+    volumes:
+      - portal-data:/data
+    ports:
+      # Loopback only: never publish 8090 on a public interface, or clients could bypass nginx
+      # and forge X-Forwarded-For.
+      - "127.0.0.1:8090:8090"
+
+volumes:
+  portal-data:

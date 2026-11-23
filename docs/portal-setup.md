@@ -52,6 +52,120 @@ Things the deployment relies on (already set in the files here):
 
 Clock sync is not set up here; the Pi handles its own time.
 
+## 2b. Running behind nginx instead of Caddy
+
+Use this when the VPS already runs nginx for other sites, so Caddy can't have ports 80/443. The
+portal listens only on `127.0.0.1:8090`, and nginx terminates HTTPS and forwards to it. The files are
+in `deploy/portal/`:
+
+| File | What it is |
+|---|---|
+| `docker-compose.nginx.yml` | The portal alone (no Caddy), published on loopback only |
+| `nginx-portal.conf` | An nginx site with the settings the portal needs |
+
+### With Docker (recommended)
+
+```sh
+cd ~/RadioEventManager/deploy/portal
+cp portal.env.example .env
+openssl rand -hex 32                     # paste as PORTAL_SYNC_SECRET in .env (PORTAL_DOMAIN is unused)
+docker compose -f docker-compose.nginx.yml up -d --build
+curl -s http://127.0.0.1:8090/api/health # {"ok":true,...}
+
+sudo cp nginx-portal.conf /etc/nginx/sites-available/rem-portal
+sudo sed -i 's/portal.example.org/YOUR.HOST.NAME/' /etc/nginx/sites-available/rem-portal
+sudo ln -s /etc/nginx/sites-available/rem-portal /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d YOUR.HOST.NAME --redirect   # adds HTTPS + the http->https redirect
+```
+
+On distributions without `sites-available` (RHEL, Alpine, the official nginx packages), copy the
+file to `/etc/nginx/conf.d/rem-portal.conf` instead. Every later `docker compose` command needs the
+same `-f docker-compose.nginx.yml`, including the backup commands in section 5.
+
+### Without Docker (systemd)
+
+```sh
+sudo useradd --system --home /opt/rem-portal --shell /usr/sbin/nologin remportal
+sudo git clone <repo-url> /opt/rem-portal && cd /opt/rem-portal
+sudo uv sync --frozen --no-dev            # needs Python 3.11+; installs the rem-portal command
+sudo chown -R remportal: /opt/rem-portal
+```
+
+`/etc/rem-portal.env` (mode 0640, group `remportal`):
+
+```ini
+PORTAL_SYNC_SECRET=paste-the-shared-secret
+PORTAL_TRUST_PROXY_HEADERS=true
+PORTAL_DATABASE_URL=sqlite:////var/lib/rem-portal/portal.db
+PORTAL_FALLBACK_PHONE=
+```
+
+`/etc/systemd/system/rem-portal.service`:
+
+```ini
+[Unit]
+Description=RadioEventManager field relay
+After=network.target
+
+[Service]
+User=remportal
+WorkingDirectory=/opt/rem-portal
+EnvironmentFile=/etc/rem-portal.env
+StateDirectory=rem-portal
+ExecStartPre=/opt/rem-portal/.venv/bin/rem-portal init-db
+# One process only; never add --workers (see "One worker only" above).
+ExecStart=/opt/rem-portal/.venv/bin/rem-portal run --host 127.0.0.1 --port 8090
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then run `sudo systemctl daemon-reload && sudo systemctl enable --now rem-portal`, and set up nginx
+and certbot as above.
+
+### What any reverse proxy must do
+
+Caddy does all of this by default. With nginx, these are the settings in `nginx-portal.conf`:
+
+- **Serve the portal at the root of its own host name.** The pages and APIs use absolute paths (`/e/`,
+  `/s/`, `/map`, `/d/`, `/shared/`, `/api/`, `/sync/`), so the portal can't live under a sub-path such
+  as `example.org/portal/`. Use a subdomain.
+- **Use HTTPS.** Riders' phones only share location with a secure page, and the Pi sends the sync
+  secret on every call.
+- **Overwrite `X-Forwarded-For` with the client address** (`proxy_set_header X-Forwarded-For
+  $remote_addr;`). With `PORTAL_TRUST_PROXY_HEADERS=true`, the portal rate-limits on the **last**
+  entry of that header. If the proxy appended to a header the client sent, a client could pick its own
+  address. Only set the flag when the portal is reachable through the proxy alone: bind it to
+  `127.0.0.1` and don't publish 8090.
+- **Allow long requests.** The Pi holds `/sync/submissions` and `/sync/driver/actions` open for up to
+  30 s. Set read and send timeouts of at least 60 s; the example uses 90 s and turns off response
+  buffering so answers reach the Pi immediately.
+- **Allow request bodies of a few MB.** The Pi pushes the volunteer-map snapshot compressed with gzip;
+  the portal accepts up to 4 MB once it's unpacked. nginx's default `client_max_body_size` of 1 MB is
+  too small for a large event, so the example sets 8 MB. nginx passes the compressed body through
+  unchanged, which is what the portal expects.
+- **Don't cache anything.** Status pages, the map and driver feeds are live, and the portal already
+  sends `Cache-Control: no-store` where it matters. Don't add `proxy_cache` to this site.
+- **No WebSockets are needed.** The public pages poll.
+
+**Behind Cloudflare or another CDN:** the last `X-Forwarded-For` hop nginx sees is then the CDN, so
+every rider would share one rate limit. Restore the real client address first, with nginx's
+`real_ip` module (`set_real_ip_from` for the CDN's ranges plus `real_ip_header CF-Connecting-IP`), so
+that `$remote_addr` is the rider again. Also make sure the CDN doesn't buffer or time out the 30 s
+`/sync/*` requests.
+
+### Check it
+
+```sh
+curl -s https://YOUR.HOST.NAME/api/health          # through nginx, over HTTPS
+curl -sI https://YOUR.HOST.NAME/map | head -1      # 200 (the page; its data needs the Pi's first push)
+```
+
+On the Pi, set `REM_PORTAL_SYNC_URL=https://YOUR.HOST.NAME` and the same secret (section 3). The link
+indicator in the operator header should turn green within a minute.
+
 ## 3. Pi side
 
 On the Pi, edit `/etc/rem/rem.env` (see `deploy/pi/rem.env.example`):
@@ -144,4 +258,15 @@ Card details are purged from the VPS 24 hours after completion by design, so old
 - `docker compose logs portal`: startup prints a warning when test mode is on.
 - Rate limit hits everyone at once: `TRUST_PROXY_HEADERS` isn't applied (check
   `docker compose exec portal env | grep PORTAL`) or requests aren't going through Caddy.
-- Update: `git pull && docker compose up -d --build` (the volume keeps the database).
+- Update: `git pull && docker compose up -d --build` (the volume keeps the database). Behind nginx,
+  add `-f docker-compose.nginx.yml`, or for systemd run `git pull && uv sync --frozen --no-dev`, then
+  `systemctl restart rem-portal`.
+- nginx answers **413 Request Entity Too Large** on `PUT /sync/map-state`: raise `client_max_body_size`
+  (see section 2b).
+- nginx answers **504 Gateway Timeout** on `/sync/submissions` or `/sync/driver/actions`, or the Pi's link
+  indicator keeps turning amber: raise `proxy_read_timeout` to at least 60 s.
+- **Everyone is rate-limited together behind nginx:** check that `PORTAL_TRUST_PROXY_HEADERS=true` is
+  set, that nginx sets `X-Forwarded-For $remote_addr` (not `$proxy_add_x_forwarded_for` behind a
+  CDN), and, behind Cloudflare, that `real_ip` is configured.
+- **502 Bad Gateway** from nginx: the portal isn't listening on `127.0.0.1:8090`
+  (`docker compose -f docker-compose.nginx.yml ps`, or `systemctl status rem-portal`).
