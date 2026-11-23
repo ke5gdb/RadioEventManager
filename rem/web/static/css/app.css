@@ -217,7 +217,9 @@ label.radio { display: flex; gap: .3rem; align-items: center; color: var(--ink);
 .trackerpanel ul { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; gap: .5rem; }
 .trackerpanel .assign { display: flex; gap: .3rem; margin-top: .2rem; }
 .trackerpanel .assign select { flex: 1; min-width: 0; }
-.trkpin { background: none; border: 0; }
+.trackerpanel li.clickable { cursor: pointer; }
+.assign-btn.sel { background: #dcebfa; outline: 2px solid #1d6fb8; }
+.trkpin { background: none; border: 0; cursor: pointer; }
 .trkpin span { display: block; width: 22px; height: 22px; box-sizing: border-box; background: #fff; color: #6a1b9a; border: 2px dashed #6a1b9a;
   border-radius: 3px; box-shadow: 0 1px 4px rgba(0,0,0,.4); font: 700 13px/18px system-ui, sans-serif; text-align: center; }
 .trkpin.hl span { background: #6a1b9a; color: #fff; transform: scale(1.35); }

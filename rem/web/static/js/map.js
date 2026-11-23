@@ -12,9 +12,11 @@ import {
 import { createCardPanel } from '/static/js/cardpanel.js';
 import { installMapMenu, markerPopup, confirmMoveMarker } from '/static/js/mapmenu.js';
 import { createSearchBox } from '/static/js/search.js';
+import { openDialog } from '/static/js/ui.js';
+import { operatorName } from '/static/js/resname.js';
 import { openCardModal } from '/static/js/cardmodal.js';
 import {
-  addBaseLayer, createMapLayers, pinIcon, popupRows, ageText,
+  addBaseLayer, createMapLayers, pinIcon, popupRows, ageText, resourceGlyph,
 } from '/shared/js/maplayers.js';
 
 const PIN_COLOR = { requested: '#d98200', assigned: '#1d6fb8', in_route: '#2e8b57' };
@@ -261,7 +263,8 @@ export function mountMap(root, { store }) {
         m.setTooltipContent(trackerTip(t));
       } else {
         trkMarkers.set(t.id, L.marker([t.last_lat, t.last_lon], { icon: trackerIcon, zIndexOffset: 500, keyboard: false })
-          .bindTooltip(trackerTip(t), { direction: 'top', offset: [0, -12] }).addTo(map));
+          .bindTooltip(trackerTip(t), { direction: 'top', offset: [0, -12] })
+          .on('click', () => openTrackerAssign(t.id)).addTo(map));
       }
     }
     for (const [id, m] of trkMarkers) {
@@ -330,8 +333,19 @@ export function mountMap(root, { store }) {
       h('div.assign', null, row.zoom, row.pos, row.sel,
         h('button', { type: 'button', onclick: async () => {
           if (!row.sel.value) return;
-          try { await patch(`/api/trackers/${t.id}`, { resource_id: Number(row.sel.value) }); } catch (e) { errorToast(e); }
+          try { await assignTracker(t.id, Number(row.sel.value)); } catch (e) { errorToast(e); }
         } }, 'Assign')));
+    // Clicking the row (but not one of its controls) opens the assign prompt.
+    row.li.classList.add('clickable');
+    row.li.tabIndex = 0;
+    row.li.title = 'Click to assign this tracker to a resource';
+    row.li.addEventListener('click', (e) => {
+      if (e.target.closest('button, select, option, input, a')) return;
+      openTrackerAssign(t.id);
+    });
+    row.li.addEventListener('keydown', (e) => {
+      if (e.target === row.li && e.key === 'Enter') { e.preventDefault(); openTrackerAssign(t.id); }
+    });
     row.li.addEventListener('mouseenter', () => setHighlight(t.id, true));
     row.li.addEventListener('mouseleave', () => setHighlight(t.id, false));
     fillOptions(row, resources);
@@ -340,10 +354,97 @@ export function mountMap(root, { store }) {
 
   const currentResources = () => store.resourcesList().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
+  /** The one API call that maps a tracker to a resource (panel Assign button and the prompt). */
+  const assignTracker = (trackerId, resourceId) => patch(`/api/trackers/${trackerId}`, { resource_id: resourceId });
+
+  // --- assign prompt: click an unassigned tracker (marker or panel row) ---------------------------
+  let trkDlg = null; // { id, close }
+
+  function openTrackerAssign(id) {
+    const t = store.state.trackers.get(id);
+    if (!t || t.resource_id != null) return;
+    trkDlg?.close();
+    let chosen = null;
+    let busy = false;
+    const items = new Map(); // resource id -> button
+    const resources = store.resourcesList().sort((a, b) =>
+      (a.type === 'sag' ? 0 : 1) - (b.type === 'sag' ? 0 : 1) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const err = h('p.error', { role: 'alert', hidden: true });
+    const assignBtn = h('button.primary', { type: 'button', disabled: true, onclick: () => submit() }, 'Assign');
+
+    function choose(rid) {
+      chosen = rid;
+      for (const [k, b] of items) { b.classList.toggle('sel', k === rid); b.setAttribute('aria-checked', String(k === rid)); }
+      assignBtn.disabled = busy || chosen == null;
+    }
+    async function submit() {
+      if (chosen == null || busy) return;
+      const r = store.state.resources.get(chosen);
+      busy = true;
+      assignBtn.disabled = true;
+      err.hidden = true;
+      try {
+        await assignTracker(id, chosen);
+        toast(`${t.identifier} assigned to ${r?.name ?? 'resource'}`);
+        dlg.close();
+      } catch (e) {
+        err.textContent = e?.message || String(e);
+        err.hidden = false;
+      } finally {
+        busy = false;
+        assignBtn.disabled = chosen == null;
+      }
+    }
+
+    const list = h('div.assign-list', { role: 'radiogroup', 'aria-label': 'Resources' });
+    for (const r of resources) {
+      const b = h('button.assign-btn', {
+        type: 'button', role: 'radio', 'aria-checked': 'false',
+        onclick: () => choose(r.id),
+        ondblclick: () => { choose(r.id); submit(); },
+      },
+      h('span.glyph', null, resourceGlyph(r.type)),
+      h('strong', null, operatorName(r)),
+      h('span.muted', null, r.type),
+      h('span.pill.' + r.status, null, String(r.status).replace('_', ' ')));
+      items.set(r.id, b);
+      list.append(h('div.assign-item', null, b));
+    }
+    if (!resources.length) list.append(h('p.hint', null, 'No resources yet.'));
+    list.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const btns = [...items.values()];
+      const i = btns.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      const n = btns[Math.max(0, Math.min(btns.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+      n.focus();
+      choose([...items.keys()][btns.indexOf(n)]);
+    });
+
+    const dlg = openDialog({
+      title: 'Assign tracker',
+      onClose: () => { if (trkDlg?.id === id) trkDlg = null; },
+      content: [
+        h('p', null, h('strong', null, t.identifier), ` · ${t.source_kind} · heard ${t.last_seen_at ? `${ageShort(t.last_seen_at)} ago` : 'never'}`),
+        list,
+        err,
+        h('p.hint', null, h('a', { href: '/admin#resources' }, 'Create new resource…')),
+        h('div.actions', null, assignBtn, h('button', { type: 'button', onclick: () => dlg.close() }, 'Cancel')),
+      ],
+    });
+    dlg.el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); }
+    });
+    trkDlg = { id, close: () => dlg.close() };
+    items.values().next().value?.focus();
+  }
+
   function renderTrackers() {
     const list = [...store.state.trackers.values()].filter((t) => t.resource_id == null).sort(naturalCmp);
     trackerBtn.textContent = `Unassigned trackers (${list.length})`;
     syncTrackerMarkers(list);
+    if (trkDlg && store.state.trackers.get(trkDlg.id)?.resource_id != null) trkDlg.close(); // assigned elsewhere
     if (trackerPanel.hidden) return;
     const resources = currentResources();
     const key = resources.map((r) => `${r.id}:${r.name}`).join('|');
