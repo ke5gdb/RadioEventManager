@@ -1,0 +1,33 @@
+:root { --bg: #eef1f4; --panel: #fff; --ink: #14202b; --muted: #5d6b78; --line: #cfd6dd;
+  --brand: #234; --ok: #2e8b57; --warn: #d98200; --bad: #c62828; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #11161b; --panel: #1b222a; --ink: #e6ebf0; --muted: #9aa7b3; --line: #33404c; --brand: #0d2a3d; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; font: 14px system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+.vm-head { display: flex; align-items: center; gap: .6rem; padding: .4rem .75rem; background: var(--brand); color: #fff; }
+.vm-head h1 { font-size: 1.05rem; margin: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vm-asof { font-size: 12px; opacity: .9; }
+button { font: inherit; padding: .3rem .6rem; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+.vm-banner { background: var(--warn); color: #000; padding: .4rem .75rem; font-weight: 600; }
+.vm-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.vm-map { flex: 1 1 50%; min-height: 220px; }
+.vm-panel { flex: 1 1 50%; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); }
+.vm-tools { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; padding: .4rem .6rem; }
+.vm-tools input[type=search] { flex: 1 1 10rem; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); }
+.vm-check { display: inline-flex; gap: .3rem; align-items: center; }
+.vm-scroll { overflow: auto; flex: 1; }
+.vm-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.vm-table th, .vm-table td { text-align: left; padding: .3rem .5rem; border-top: 1px solid var(--line); white-space: nowrap; }
+.vm-table th { position: sticky; top: 0; background: var(--panel); }
+.vm-table tr.vm-click { cursor: pointer; }
+.vm-table tr.vm-section td { background: var(--bg); font-weight: 600; color: var(--muted); }
+.vm-st { font-weight: 600; }
+.vm-st.ok { color: var(--ok); } .vm-st.stale { color: var(--warn); } .vm-st.never { color: var(--bad); }
+.vm-empty { padding: .6rem; color: var(--muted); }
+@media (min-width: 900px) {
+  .vm-main { flex-direction: row; }
+  .vm-map { flex: 1 1 60%; }
+  .vm-panel { flex: 1 1 40%; border-top: 0; border-left: 1px solid var(--line); }
+}

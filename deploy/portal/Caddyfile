@@ -1,0 +1,14 @@
+{$PORTAL_DOMAIN} {
+	# Caddy has no default response timeout, so the Pi's 30 s long-polls (/sync/submissions,
+	# driver actions) are fine, and no request-body size limit is set, so the gzip-encoded
+	# map-state push is fine. Don't add `request_body max_size` below a few MB.
+	reverse_proxy portal:8090 {
+		# Caddy replaces any client-supplied X-Forwarded-For with the real client address
+		# (it does not trust unknown proxies), which is what PORTAL_TRUST_PROXY_HEADERS reads.
+		transport http {
+			read_timeout 90s
+			response_header_timeout 90s
+		}
+		flush_interval -1
+	}
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Volunteer Map</title>
+  <link rel="stylesheet" href="/shared/vendor/leaflet-1.9.4.css">
+  <link rel="stylesheet" href="/shared/volunteer/volunteer.css">
+</head>
+<body>
+  <header class="vm-head">
+    <h1 id="vm-event">Volunteer map</h1>
+    <span id="vm-asof" class="vm-asof">loading...</span>
+    <button id="vm-locate" type="button">Locate me</button>
+  </header>
+  <div id="vm-banner" class="vm-banner" role="alert" hidden></div>
+  <main class="vm-main">
+    <div id="vm-map" class="vm-map"></div>
+    <section class="vm-panel">
+      <div class="vm-tools">
+        <input id="vm-search" type="search" placeholder="Find my SSID / resource" autocomplete="off">
+        <label class="vm-check"><input id="vm-all" type="checkbox"> Show all trackers</label>
+      </div>
+      <div class="vm-scroll">
+        <table class="vm-table">
+          <thead><tr><th>Tracker</th><th>Resource</th><th>Source</th><th>Last heard</th><th>Position</th><th>Status</th></tr></thead>
+          <tbody id="vm-rows"></tbody>
+        </table>
+        <p id="vm-empty" class="vm-empty" hidden>No trackers to show.</p>
+      </div>
+    </section>
+  </main>
+  <script src="/shared/vendor/leaflet-1.9.4.js"></script>
+  <script type="module" src="/shared/volunteer/volunteer.js"></script>
+</body>
+</html>

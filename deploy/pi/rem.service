@@ -1,0 +1,44 @@
+# RadioEventManager (net control app) -- installed to /etc/systemd/system/rem.service
+# by deploy/pi/install.sh. Settings live in /etc/rem/rem.env (REM_* variables).
+#
+# To change the listen address/port without editing this file:
+#   sudo systemctl edit rem
+# and add:
+#   [Service]
+#   ExecStart=
+#   ExecStart=/opt/rem/.venv/bin/rem run --host 0.0.0.0 --port 8081
+# (Also update /etc/avahi/services/rem-http.service if you use mDNS.)
+
+[Unit]
+Description=RadioEventManager net control server
+Documentation=file:///opt/rem/docs/pi-setup.md
+# The app works offline, so it does not wait for network-online.target.
+After=network.target
+
+[Service]
+Type=simple
+User=rem
+Group=rem
+WorkingDirectory=/var/lib/rem
+EnvironmentFile=/etc/rem/rem.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/rem/.venv/bin/rem run --host 0.0.0.0 --port 8080
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+UMask=0027
+
+# Hardening: code in /opt/rem is read-only; only the data dir is writable.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/rem
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,57 @@
+/* SAG driver view (T24). Mobile first, big touch targets, readable in sunlight. */
+:root {
+  --bg: #f3f4f6; --fg: #111; --muted: #555; --card: #fff; --line: #d1d5db;
+  --accent: #1d4ed8; --ok: #15803d; --warn: #b45309; --bad: #b91c1c; --med: #dc2626;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 17px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); }
+a { color: var(--accent); }
+.dv-head { position: sticky; top: 0; z-index: 2; background: #1f2937; color: #fff; padding: .6rem .9rem; }
+.dv-title { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.dv-head h1 { font-size: 1.3rem; margin: 0; }
+.dv-seats { font-size: 1.2rem; font-weight: 700; white-space: nowrap; }
+.dv-seats.over { color: #fca5a5; }
+.dv-sub { display: flex; justify-content: space-between; gap: .5rem; font-size: .85rem; color: #d1d5db; }
+.dv-nc { display: inline-block; margin-top: .3rem; color: #93c5fd; font-weight: 600; }
+.dv-banner { background: var(--warn); color: #fff; padding: .5rem .9rem; font-weight: 600; }
+.dv-banner.bad { background: var(--bad); }
+main { padding: .75rem; max-width: 40rem; margin: 0; }
+.dv-empty, .dv-hint { color: var(--muted); }
+.dv-cards { display: grid; gap: .75rem; }
+
+.dv-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .75rem; }
+.dv-card.medical { border: 3px solid var(--med); }
+.dv-card-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.dv-num { font-size: 1.4rem; font-weight: 800; }
+.dv-badge { font-size: .75rem; font-weight: 700; padding: .1rem .45rem; border-radius: 999px; background: #e5e7eb; text-transform: uppercase; }
+.dv-badge.medical { background: var(--med); color: #fff; }
+.dv-badge.in_route { background: #dbeafe; color: var(--accent); }
+.dv-badge.pending { background: #fef3c7; color: var(--warn); }
+.dv-what { font-weight: 600; margin: .3rem 0; }
+.dv-row { margin: .25rem 0; }
+.dv-row b { color: var(--muted); font-weight: 600; margin-right: .3rem; }
+.dv-phone { font-size: 1.15rem; font-weight: 700; }
+.dv-desc { white-space: pre-wrap; margin: .35rem 0; }
+.dv-notes { list-style: none; padding: 0; margin: .4rem 0; border-top: 1px solid var(--line); }
+.dv-notes li { padding: .3rem 0; border-bottom: 1px solid #eee; font-size: .95rem; white-space: pre-wrap; }
+.dv-notes time, .dv-notes .by { color: var(--muted); font-size: .8rem; margin-right: .3rem; }
+
+.dv-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: .5rem; margin-top: .6rem; }
+.dv-btn { font: inherit; font-size: 1.15rem; font-weight: 700; min-height: 3.4rem; padding: 0 1.4rem; border-radius: 10px; border: 0; color: #fff; background: var(--accent); }
+.dv-btn.complete { background: var(--ok); }
+.dv-btn:disabled { background: #9ca3af; }
+.dv-btn.small { min-height: 2.6rem; font-size: 1rem; background: #374151; }
+@media (max-width: 600px) { .dv-btn { flex: 1 1 40%; } }
+.dv-note { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; margin-top: .5rem; }
+.dv-note textarea { font: inherit; min-height: 2.6rem; padding: .4rem; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+
+.dv-taps { margin-top: 1.25rem; }
+.dv-taps h2 { font-size: 1rem; margin: 0 0 .3rem; }
+.dv-taps ul { list-style: none; padding: 0; margin: 0; }
+.dv-taps li { display: flex; justify-content: space-between; gap: .5rem; padding: .35rem 0; border-bottom: 1px solid var(--line); font-size: .95rem; }
+.dv-st { font-weight: 700; white-space: nowrap; }
+.dv-st.pending { color: var(--warn); }
+.dv-st.sent { color: var(--accent); }
+.dv-st.applied { color: var(--ok); }
+.dv-st.rejected { color: var(--bad); }
+.dv-reason { display: block; color: var(--bad); font-size: .85rem; }

@@ -1,0 +1,37 @@
+# VPS field relay: Caddy (automatic HTTPS) in front of the portal.
+#   cp portal.env.example .env && edit .env, then:  docker compose up -d --build
+services:
+  portal:
+    build:
+      context: ../..
+      dockerfile: deploy/portal/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Caddy is the only thing that can reach the portal, so trust its X-Forwarded-For.
+      PORTAL_TRUST_PROXY_HEADERS: "true"
+    volumes:
+      - portal-data:/data
+    expose:
+      - "8090"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - portal
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PORTAL_DOMAIN: ${PORTAL_DOMAIN:?set PORTAL_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  portal-data:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,47 @@
+[project]
+name = "radioeventmanager"
+version = "0.1.0"
+description = "Radio event net-control manager for bike rides and similar events"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "sqlalchemy>=2",
+    "alembic",
+    "pydantic>=2",
+    "pydantic-settings",
+    "httpx",
+    "gpxpy",
+    "aprslib",
+    "argon2-cffi",
+    "itsdangerous",
+    "jinja2",
+    "tzdata",
+    "python-multipart>=0.0.34",
+    "segno>=1.6.6",
+]
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "ruff"]
+
+[project.scripts]
+rem = "rem.cli:main"
+rem-portal = "portal.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["rem", "rem_shared", "portal"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["reference info", "migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

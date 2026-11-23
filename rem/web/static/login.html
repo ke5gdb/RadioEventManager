@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in — RadioEventManager</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #234; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+    form { background: #fff; padding: 1.5rem; border-radius: 8px; width: min(20rem, 90vw); display: grid; gap: .75rem; }
+    h1 { font-size: 1.2rem; margin: 0; }
+    label { display: grid; gap: .25rem; }
+    input, button { font: inherit; padding: .5rem; box-sizing: border-box; }
+    input { width: 100%; }
+    button { justify-self: start; }
+    @media (max-width: 600px) { button { justify-self: stretch; } }
+    #err { color: #b00; min-height: 1.2em; margin: 0; }
+  </style>
+</head>
+<body>
+  <form id="f">
+    <h1>RadioEventManager</h1>
+    <label>Callsign <input name="callsign" autocomplete="username" autocapitalize="characters" required autofocus></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <p id="err" role="alert"></p>
+    <button type="submit">Sign in</button>
+  </form>
+  <script src="/static/js/login.js"></script>
+</body>
+</html>

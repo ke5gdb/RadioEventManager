@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+data/*
+!data/.gitkeep
+.pytest_cache/
+.ruff_cache/
+.env
+
+# Local databases anywhere (the live DB lives in data/, already ignored)
+*.db
+*.db-shm
+*.db-wal
+
+# Per-user Claude Code settings
+.claude/settings.local.json

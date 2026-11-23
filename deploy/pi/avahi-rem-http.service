@@ -1,0 +1,14 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- Installed to /etc/avahi/services/rem-http.service by install.sh --mdns.
+     Advertises the web UI to mDNS/DNS-SD browsers. The <hostname>.local name itself
+     comes from avahi-daemon; set the hostname to "rem" to get http://rem.local:8080.
+     Keep the port in step with ExecStart in rem.service. -->
+<service-group>
+  <name replace-wildcards="yes">RadioEventManager on %h</name>
+  <service>
+    <type>_http._tcp</type>
+    <port>8080</port>
+    <txt-record>path=/</txt-record>
+  </service>
+</service-group>

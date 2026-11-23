@@ -1,0 +1,7 @@
+# /etc/cron.d/rem-backup -- installed by deploy/pi/install.sh.
+# Back up the RadioEventManager database every 15 minutes (kept for 3 days by default).
+# Edit the schedule here; set KEEP_DAYS / BACKUP_DIR on the command line to change retention.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+*/15 * * * * rem /usr/local/sbin/rem-backup

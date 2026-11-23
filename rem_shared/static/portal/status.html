@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Request status</title>
+  <meta name="rem-tile-url" content="{{TILE_URL}}">
+  <meta name="rem-tile-attribution" content="{{TILE_ATTRIBUTION}}">
+  <link rel="stylesheet" href="/shared/vendor/leaflet-1.9.4.css">
+  <link rel="stylesheet" href="/shared/portal/css/portal.css">
+</head>
+<body>
+  {{TEST_BANNER}}
+  <header class="pt-head">
+    <h1 id="st-event">Request status</h1>
+    <div class="pt-sub">This page updates by itself. Keep it open.</div>
+  </header>
+  <main class="pt-main">
+    <div id="st-offline" class="pt-offline" role="status" hidden>No connection right now. Retrying...</div>
+    <section id="st-missing" class="pt-card" hidden>
+      <h2>Request not found</h2>
+      <p>This request link isn't valid any more. If you still need help, please call the event support line.</p>
+    </section>
+
+    <section id="st-main" class="pt-card" hidden>
+      <div class="pt-muted" id="st-title">Your request</div>
+      <div id="st-stage" class="pt-stage">-</div>
+      <p id="st-sag" class="pt-sagline" hidden></p>
+      <ol id="st-steps" class="pt-steps"></ol>
+    </section>
+
+    <section id="st-mapcard" class="pt-card" hidden>
+      <h2 id="st-sag-title">Your SAG</h2>
+      <div id="st-map" class="pt-map"></div>
+      <p id="st-sag-age" class="pt-muted"></p>
+    </section>
+
+    <section id="st-details" class="pt-card" hidden>
+      <dl id="st-facts" class="pt-facts"></dl>
+      <p>Need to change something or cancel? Call us: <span id="st-phone">-</span></p>
+      <p class="pt-muted">For a life-threatening emergency, call 911 first.</p>
+      <p class="pt-muted">Last checked <span id="st-checked">-</span></p>
+      <p><button id="st-another" type="button" hidden>Request another SAG</button></p>
+    </section>
+
+    <section id="pt-history" class="pt-card pt-history" hidden>
+      <h2>Your requests</h2>
+      <p class="pt-muted">Requests sent from this device. Tap one to see its status.</p>
+      <ul class="pt-hist"></ul>
+      <button type="button" data-clear>Clear this list</button>
+    </section>
+  </main>
+  <script src="/shared/vendor/leaflet-1.9.4.js"></script>
+  <script type="module" src="/shared/portal/js/status.js"></script>
+</body>
+</html>

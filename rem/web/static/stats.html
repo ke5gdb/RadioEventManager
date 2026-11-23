@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stats - RadioEventManager</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <style>
+    .stats { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+    .stats h2 { margin: 1.5rem 0 .5rem; font-size: 1.1rem; }
+    .stats table { border-collapse: collapse; }
+    .stats th, .stats td { padding: .25rem .75rem; text-align: left; border-bottom: 1px solid #ddd; }
+    .stats td.n, .stats th.n { text-align: right; }
+    .stats .muted { color: #666; font-size: .9em; }
+    .stats svg { max-width: 100%; height: auto; }
+    .stats svg text { font: 11px sans-serif; fill: currentColor; }
+    .stats svg .bar { fill: #3367d6; }
+  </style>
+</head>
+<body data-page="stats">
+  <header id="top" class="topbar"></header>
+  <main id="main" class="stats"></main>
+  <script type="module" src="/static/js/stats.js"></script>
+</body>
+</html>

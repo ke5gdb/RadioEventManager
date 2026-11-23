@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SAG request</title>
+  <meta name="rem-tile-url" content="{{TILE_URL}}">
+  <meta name="rem-tile-attribution" content="{{TILE_ATTRIBUTION}}">
+  <link rel="stylesheet" href="/shared/vendor/leaflet-1.9.4.css">
+  <link rel="stylesheet" href="/shared/portal/css/portal.css">
+</head>
+<body>
+  {{TEST_BANNER}}
+  <header class="pt-head">
+    <h1 id="pt-event">SAG request</h1>
+    <div class="pt-sub">Request a ride or roadside help</div>
+  </header>
+  <main class="pt-main">
+    <p class="pt-911">For a life-threatening emergency, <strong>call 911 first</strong>.</p>
+    <div id="pt-closed" class="pt-card pt-closed" hidden>
+      <h2>The SAG request portal is not open</h2>
+      <p>To request a SAG or help, please <span id="pt-closed-call">call the event support line</span>.</p>
+    </div>
+
+    <form id="pt-form" novalidate hidden>
+      <p id="pt-another" class="pt-card pt-note" hidden>New request. Your phone and name are filled in;
+        enter the bib of the rider who needs help.</p>
+      <section class="pt-card">
+        <label class="pt-check"><input id="f-other" type="checkbox"> I'm asking for someone else</label>
+        <label class="pt-field"><span id="f-bib-label">Your bib number</span>
+          <small id="f-bib-hint">The bib of the rider who needs help.</small>
+          <input id="f-bib" type="text" name="bib" required maxlength="16" autocomplete="off"
+                 autocapitalize="characters" inputmode="text">
+        </label>
+        <label class="pt-field">Your name <small id="f-name-hint">Optional</small>
+          <input id="f-name" type="text" name="requester_name" maxlength="100" autocomplete="name">
+        </label>
+        <label class="pt-field">Your callback phone <small id="f-phone-hint">We'll call this number if we need to reach you.</small>
+          <input id="f-phone" type="tel" name="callback_phone" required maxlength="40" autocomplete="tel">
+        </label>
+      </section>
+
+      <section class="pt-card">
+        <h2>What do you need?</h2>
+        <div id="f-groups" class="pt-choices"></div>
+        <div id="f-options" class="pt-choices pt-sublist"></div>
+        <label id="f-party-wrap" class="pt-field" hidden>Number of riders needing a ride
+          <input id="f-party" type="number" name="party_size" min="1" max="10" value="1" inputmode="numeric">
+        </label>
+      </section>
+
+      <section class="pt-card">
+        <h2 id="f-where">Where are you?</h2>
+        <label id="f-route-wrap" class="pt-field" hidden>Which route are you riding? <small>Optional</small>
+          <select id="f-route"><option value="">Not sure</option></select>
+        </label>
+        <div class="pt-locline">
+          <span id="f-locmsg" class="pt-locmsg">Finding your location...</span>
+          <button id="f-locate" type="button">Use my location</button>
+          <button id="f-sameloc" type="button" hidden>Use same location as before</button>
+        </div>
+        <div id="f-map" class="pt-map"></div>
+        <p class="pt-muted">Drag the pin or tap the map to mark the exact spot.</p>
+        <label class="pt-field">Describe the location <small id="f-loctext-hint">Optional: road, intersection, landmark</small>
+          <input id="f-loctext" type="text" maxlength="300" placeholder="e.g. Main St &amp; 5th, by the church">
+        </label>
+      </section>
+
+      <section class="pt-card">
+        <label class="pt-field">Anything else? <small>Optional</small>
+          <textarea id="f-desc" maxlength="1000"></textarea>
+        </label>
+        <div id="f-error" class="pt-error" role="alert" hidden></div>
+        <button id="f-submit" class="pt-primary" type="submit">Send request</button>
+        <p class="pt-muted">Questions? Call us: <span id="pt-phone">-</span></p>
+      </section>
+    </form>
+
+    <section id="pt-history" class="pt-card pt-history" hidden>
+      <h2>Your requests</h2>
+      <p class="pt-muted">Requests sent from this device. Tap one to see its status.</p>
+      <ul class="pt-hist"></ul>
+      <button type="button" data-clear>Clear this list</button>
+    </section>
+  </main>
+  <script src="/shared/vendor/leaflet-1.9.4.js"></script>
+  <script type="module" src="/shared/portal/js/request.js"></script>
+</body>
+</html>

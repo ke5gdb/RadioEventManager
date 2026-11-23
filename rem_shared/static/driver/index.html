@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>SAG driver</title>
+  <link rel="stylesheet" href="/shared/driver/driver.css">
+</head>
+<body>
+  <header class="dv-head">
+    <div class="dv-title">
+      <h1 id="dv-name">Driver view</h1>
+      <span id="dv-seats" class="dv-seats"></span>
+    </div>
+    <div id="dv-driver" class="dv-sub dv-driver" hidden></div>
+    <div class="dv-sub">
+      <span id="dv-event"></span>
+      <span id="dv-asof" class="dv-asof">loading…</span>
+    </div>
+    <a id="dv-nc" class="dv-nc" hidden>Call us</a>
+  </header>
+  <div id="dv-banner" class="dv-banner" role="alert" hidden></div>
+  <main>
+    <section id="dv-cards" class="dv-cards" aria-live="polite"></section>
+    <p id="dv-empty" class="dv-empty" hidden>No open requests assigned to you. This page updates by itself.</p>
+    <section class="dv-taps">
+      <h2>Your recent taps</h2>
+      <ul id="dv-taps"></ul>
+      <p id="dv-taps-empty" class="dv-hint">None yet.</p>
+    </section>
+  </main>
+  <script type="module" src="/shared/driver/driver.js"></script>
+</body>
+</html>

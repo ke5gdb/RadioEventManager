@@ -1,0 +1,24 @@
+# Example Direwolf unit for a receive-only APRS decoder feeding RadioEventManager over KISS-TCP.
+# Installed to /etc/systemd/system/direwolf.service by `install.sh --direwolf` (a unit in
+# /etc/systemd/system overrides one shipped by the direwolf package, if any).
+#
+# Config: /etc/direwolf.conf (see deploy/pi/direwolf.conf.example for the KISS-port notes).
+# Logs:   journalctl -u direwolf -f
+
+[Unit]
+Description=Direwolf APRS soundcard modem (KISS-TCP for RadioEventManager)
+After=sound.target network.target
+Before=rem.service
+
+[Service]
+Type=simple
+User=direwolf
+Group=audio
+SupplementaryGroups=dialout
+# -t 0: no ANSI colours in the journal.
+ExecStart=/usr/bin/direwolf -t 0 -c /etc/direwolf.conf
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,41 @@
+#############################################################################
+# Minimal receive-only Direwolf config for RadioEventManager.
+# Copy to /etc/direwolf.conf (install.sh --direwolf does this if none exists),
+# edit MYCALL and ADEVICE, then: sudo systemctl restart direwolf
+#
+# Full reference: the Direwolf User Guide (/usr/share/doc/direwolf/ on the Pi).
+#############################################################################
+
+# --- Audio ------------------------------------------------------------------
+# Find your USB sound card with `arecord -l`. "card 1, device 0" -> plughw:1,0.
+# Using a stable name survives USB re-ordering: `arecord -L` lists e.g.
+# plughw:CARD=Device,DEV=0.
+ADEVICE plughw:1,0
+ACHANNELS 1
+
+# --- Channel 0 ----------------------------------------------------------------
+CHANNEL 0
+# Your callsign. Direwolf wants one even when it never transmits.
+MYCALL N0CALL
+MODEM 1200
+
+# Receive only: there is no PTT line, no PBEACON/DIGIPEAT/IGATE section, so this
+# station never keys a radio. Add those only if you know you want them.
+
+# --- Network ports ------------------------------------------------------------
+# KISS over TCP. RadioEventManager connects here: in Admin -> Ingest sources add a
+# "kiss_tcp" source with host 127.0.0.1 and port 8001 (the defaults).
+KISSPORT 8001
+#
+# KISS port numbers vs. Direwolf channels:
+#  * Every frame on the TCP stream carries a KISS "port" number, which Direwolf
+#    sets to the radio channel it was heard on (CHANNEL 0 -> KISS port 0,
+#    CHANNEL 1 -> KISS port 1, ...).
+#  * With two radios (ACHANNELS 2, or a second ADEVICE + CHANNEL 1/2) both arrive
+#    on the same TCP port 8001. By default RadioEventManager accepts all of them;
+#    set the source's "kiss_ports" list (e.g. [0]) to accept only some channels.
+#  * The TCP port listens on all interfaces. Anyone on the LAN who connects gets
+#    the same decoded packets; that is harmless for receive-only use.
+#
+# AGW network protocol (used by some other apps, not by RadioEventManager).
+AGWPORT 8000

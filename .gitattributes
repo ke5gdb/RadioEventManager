@@ -1,0 +1,4 @@
+# Files that run on Linux (Raspberry Pi / VPS) must keep LF line endings even when the repo
+# is checked out on Windows.
+*.sh text eol=lf
+deploy/** text eol=lf
