@@ -73,8 +73,10 @@ Other agents are editing the repo at the same time. Follow these rules strictly:
    caused must be fixed.
 4. `uv run ruff check` on your files must be clean. Also run `uv run ruff check` on the whole repo
    and mention (without fixing) any failures in files that aren't yours.
-5. For UI work, at minimum confirm the page route returns 200 and its JS modules load without
-   syntax errors (e.g. `node --check` on the module, if node is available).
+5. For UI work, at minimum confirm the page route returns 200 and run
+   `node --experimental-vm-modules --no-warnings scripts/check_js.mjs` (also run by
+   `tests/test_js_modules.py`). Do **not** rely on `node --check file.js`: it doesn't parse these
+   browser files as ES modules and has passed a stray `)` that blanked the board and map.
 
 ## 6. Report (your final message — the orchestrator only sees this)
 

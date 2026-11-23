@@ -159,7 +159,7 @@ export function openAssignPicker(store, card) {
             h('li', null, `#${c.number} ${cardTypeLabel(c)}`, c.bib && ` · bib ${c.bib}`,
               c.recipient && ` · to ${c.recipient}`,
               c.type === 'supply' && c.requester_name && ` · ${c.requester_name}`,
-              c.party_size > 1 && c.subtype?.startsWith('ride.') && ` · ${c.party_size} riders`)))));
+              c.party_size > 1 && c.subtype?.startsWith('ride.') && ` · ${c.party_size} riders`))));
         rows.set(r.id, item);
         list.append(item);
       }
