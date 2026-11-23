@@ -72,12 +72,25 @@ openssl rand -hex 32                     # paste as PORTAL_SYNC_SECRET in .env (
 docker compose -f docker-compose.nginx.yml up -d --build
 curl -s http://127.0.0.1:8090/api/health # {"ok":true,...}
 
+# 1. Certificate first: the site file points at it, so nginx won't load the site until it exists.
+#    The nginx plugin answers Let's Encrypt through your running nginx (port 80 must reach it).
+sudo certbot certonly --nginx -d YOUR.HOST.NAME --deploy-hook "systemctl reload nginx"
+
+# 2. The site: HTTPS on 443, and port 80 only redirects to it.
 sudo cp nginx-portal.conf /etc/nginx/sites-available/rem-portal
-sudo sed -i 's/portal.example.org/YOUR.HOST.NAME/' /etc/nginx/sites-available/rem-portal
+sudo sed -i 's/portal.example.org/YOUR.HOST.NAME/g' /etc/nginx/sites-available/rem-portal
 sudo ln -s /etc/nginx/sites-available/rem-portal /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d YOUR.HOST.NAME --redirect   # adds HTTPS + the http->https redirect
 ```
+
+`nginx-portal.conf` serves the portal **only over HTTPS**:
+
+- **Port 80** answers every request with a redirect to `https://`.
+- **Port 443** has the certificate, TLS 1.2/1.3 and an HSTS header (6 months, this host only).
+
+certbot's timer renews the certificate automatically. The `--deploy-hook` reloads nginx after each
+renewal, so the new certificate is actually used; check renewal with `sudo certbot renew --dry-run`.
+If you get certificates some other way, point `ssl_certificate` and `ssl_certificate_key` at them.
 
 On distributions without `sites-available` (RHEL, Alpine, the official nginx packages), copy the
 file to `/etc/nginx/conf.d/rem-portal.conf` instead. Every later `docker compose` command needs the
@@ -132,8 +145,9 @@ Caddy does all of this by default. With nginx, these are the settings in `nginx-
 - **Serve the portal at the root of its own host name.** The pages and APIs use absolute paths (`/e/`,
   `/s/`, `/map`, `/d/`, `/shared/`, `/api/`, `/sync/`), so the portal can't live under a sub-path such
   as `example.org/portal/`. Use a subdomain.
-- **Use HTTPS.** Riders' phones only share location with a secure page, and the Pi sends the sync
-  secret on every call.
+- **Use HTTPS, and only HTTPS.** Riders' phones only share location with a secure page, and the Pi
+  sends the sync secret on every call. Plain HTTP should only redirect, never proxy to the portal. Set
+  `REM_PORTAL_SYNC_URL` on the Pi to the `https://` address.
 - **Overwrite `X-Forwarded-For` with the client address** (`proxy_set_header X-Forwarded-For
   $remote_addr;`). With `PORTAL_TRUST_PROXY_HEADERS=true`, the portal rate-limits on the **last**
   entry of that header. If the proxy appended to a header the client sent, a client could pick its own
