@@ -222,7 +222,7 @@ export function mountMap(root, { store }) {
   const pinTick = setInterval(() => { if (!document.hidden && pins.size) renderPins(); }, 15000);
 
   // --- unassigned trackers panel ---------------------------------------------------------------
-  const trackerBtn = h('button.trackerbtn', { type: 'button', onclick: () => { trackerPanel.hidden = !trackerPanel.hidden; } }, 'Unassigned trackers');
+  const trackerBtn = h('button.trackerbtn', { type: 'button', onclick: () => setTrackerPanel(trackerPanel.hidden) }, 'Unassigned trackers');
   const TrackerControl = L.Control.extend({
     onAdd() {
       const c = L.DomUtil.create('div', 'leaflet-bar trackercontrol');
@@ -233,59 +233,143 @@ export function mountMap(root, { store }) {
   });
   new TrackerControl({ position: 'topright' }).addTo(map);
 
-  // Markers for unassigned trackers the operator pressed "Show" on: tracker id -> L.Marker.
-  const shownTrackers = new Map();
+  // Panel open => a marker for every unassigned tracker with a position. Panel closed => only the
+  // ones the operator pinned ("Pin" button). Markers are created once and updated in place.
+  const trkMarkers = new Map(); // tracker id -> L.Marker
+  const pinnedTrackers = new Set(); // tracker ids kept on the map when the panel is closed
   const trackerIcon = L.divIcon({ className: 'trkpin', html: '<span>?</span>', iconSize: [22, 22], iconAnchor: [11, 11] });
 
   function trackerTip(t) {
     return `${t.identifier} · ${t.source_kind} · heard ${t.last_seen_at ? `${ageShort(t.last_seen_at)} ago` : 'never'}`;
   }
 
-  function syncTrackerMarkers() {
-    for (const [id, m] of shownTrackers) {
+  function setHighlight(id, on) {
+    const el = trkMarkers.get(id)?.getElement();
+    if (el) el.classList.toggle('hl', on);
+  }
+
+  function syncTrackerMarkers(unassigned) {
+    const open = !trackerPanel.hidden;
+    const want = new Set();
+    for (const t of unassigned) {
+      if (t.last_lat == null || t.last_lon == null) continue;
+      if (!open && !pinnedTrackers.has(t.id)) continue;
+      want.add(t.id);
+      const m = trkMarkers.get(t.id);
+      if (m) {
+        m.setLatLng([t.last_lat, t.last_lon]);
+        m.setTooltipContent(trackerTip(t));
+      } else {
+        trkMarkers.set(t.id, L.marker([t.last_lat, t.last_lon], { icon: trackerIcon, zIndexOffset: 500, keyboard: false })
+          .bindTooltip(trackerTip(t), { direction: 'top', offset: [0, -12] }).addTo(map));
+      }
+    }
+    for (const [id, m] of trkMarkers) {
+      if (!want.has(id)) { map.removeLayer(m); trkMarkers.delete(id); }
+    }
+    for (const id of [...pinnedTrackers]) { // assigned / deleted trackers drop their pin
       const t = store.state.trackers.get(id);
-      if (!t || t.resource_id != null || t.last_lat == null) { map.removeLayer(m); shownTrackers.delete(id); continue; }
-      m.setLatLng([t.last_lat, t.last_lon]);
-      m.setTooltipContent(trackerTip(t));
+      if (!t || t.resource_id != null) pinnedTrackers.delete(id);
     }
   }
 
-  function toggleTrackerMarker(t) {
-    const existing = shownTrackers.get(t.id);
-    if (existing) { map.removeLayer(existing); shownTrackers.delete(t.id); return; }
-    const m = L.marker([t.last_lat, t.last_lon], { icon: trackerIcon, zIndexOffset: 500, keyboard: false })
-      .bindTooltip(trackerTip(t), { direction: 'top', offset: [0, -12] }).addTo(map);
-    shownTrackers.set(t.id, m);
+  function zoomToTracker(t) {
+    const m = trkMarkers.get(t.id);
+    if (!m) return;
     map.setView([t.last_lat, t.last_lon], Math.max(map.getZoom(), 14));
+    setHighlight(t.id, true);
+    setTimeout(() => setHighlight(t.id, false), 2500);
   }
 
   const naturalCmp = (a, b) => String(a.identifier).localeCompare(String(b.identifier), undefined, { numeric: true, sensitivity: 'base' });
 
+  // Panel skeleton, built once; rows are reused and patched in place, keyed by tracker id.
+  const trkList = h('ul');
+  const trkEmpty = h('p.hint', null, 'Every heard tracker is assigned.');
+  trackerPanel.append(
+    h('header', null, h('b', null, 'Heard, not mapped to a resource'),
+      h('button.icon', { type: 'button', onclick: () => setTrackerPanel(false), 'aria-label': 'Close' }, '×')),
+    trkEmpty, trkList);
+  const trkRows = new Map(); // tracker id -> row record
+  let resKey = null; // signature of the resource options currently in the selects
+
+  function setTrackerPanel(open) {
+    trackerPanel.hidden = !open;
+    renderTrackers();
+  }
+
+  function fillOptions(row, resources) {
+    const sel = row.sel;
+    const prev = sel.value;
+    sel.replaceChildren(h('option', { value: '' }, 'Assign to…'),
+      ...resources.map((r) => h('option', { value: r.id }, r.name)));
+    if (resources.some((r) => String(r.id) === prev)) sel.value = prev;
+    row.optKey = resKey;
+  }
+
+  function makeRow(t, resources) {
+    const row = { id: t.id, optKey: null };
+    row.name = h('strong', null, t.identifier);
+    row.src = h('small');
+    row.age = h('small');
+    row.pos = h('button', { type: 'button', onclick: () => {
+      const cur = store.state.trackers.get(t.id);
+      if (!cur) return;
+      if (pinnedTrackers.has(t.id)) pinnedTrackers.delete(t.id); else pinnedTrackers.add(t.id);
+      renderTrackers();
+      if (cur.last_lat != null) zoomToTracker(cur);
+    }, title: 'Keep this marker on the map after the panel is closed' });
+    row.zoom = h('button', { type: 'button', onclick: () => {
+      const cur = store.state.trackers.get(t.id);
+      if (cur && cur.last_lat != null) zoomToTracker(cur);
+    } }, 'Zoom');
+    row.sel = h('select');
+    row.sel.addEventListener('blur', () => { if (row.dirty) { row.dirty = false; fillOptions(row, currentResources()); } });
+    row.li = h('li', null,
+      h('div', null, row.name, ' ', row.src, ' · ', row.age),
+      h('div.assign', null, row.zoom, row.pos, row.sel,
+        h('button', { type: 'button', onclick: async () => {
+          if (!row.sel.value) return;
+          try { await patch(`/api/trackers/${t.id}`, { resource_id: Number(row.sel.value) }); } catch (e) { errorToast(e); }
+        } }, 'Assign')));
+    row.li.addEventListener('mouseenter', () => setHighlight(t.id, true));
+    row.li.addEventListener('mouseleave', () => setHighlight(t.id, false));
+    fillOptions(row, resources);
+    return row;
+  }
+
+  const currentResources = () => store.resourcesList().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
   function renderTrackers() {
-    syncTrackerMarkers();
     const list = [...store.state.trackers.values()].filter((t) => t.resource_id == null).sort(naturalCmp);
     trackerBtn.textContent = `Unassigned trackers (${list.length})`;
+    syncTrackerMarkers(list);
     if (trackerPanel.hidden) return;
-    const resources = store.resourcesList().sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    clear(trackerPanel);
-    trackerPanel.append(
-      h('header', null, h('b', null, 'Heard, not mapped to a resource'),
-        h('button.icon', { type: 'button', onclick: () => { trackerPanel.hidden = true; }, 'aria-label': 'Close' }, '×')),
-      list.length === 0 ? h('p.hint', null, 'Every heard tracker is assigned.') : h('ul', null, list.map((t) => {
-        const sel = h('select', null, h('option', { value: '' }, 'Assign to…'),
-          resources.map((r) => h('option', { value: r.id }, r.name)));
-        return h('li', null,
-          h('div', null, h('strong', null, t.identifier), ' ', h('small', null, t.source_kind),
-            ' · ', h('small', null, t.last_seen_at ? `${ageShort(t.last_seen_at)} ago` : 'never')),
-          h('div.assign', null,
-            t.last_lat != null && h('button', { type: 'button', onclick: () => { toggleTrackerMarker(t); renderTrackers(); } },
-              shownTrackers.has(t.id) ? 'Hide' : 'Show'),
-            sel,
-            h('button', { type: 'button', onclick: async () => {
-              if (!sel.value) return;
-              try { await patch(`/api/trackers/${t.id}`, { resource_id: Number(sel.value) }); } catch (e) { errorToast(e); }
-            } }, 'Assign')));
-      })));
+    const resources = currentResources();
+    const key = resources.map((r) => `${r.id}:${r.name}`).join('|');
+    const optsChanged = key !== resKey;
+    resKey = key;
+    const ids = new Set(list.map((t) => t.id));
+    for (const [id, row] of trkRows) {
+      if (!ids.has(id)) { row.li.remove(); trkRows.delete(id); }
+    }
+    list.forEach((t, i) => {
+      let row = trkRows.get(t.id);
+      if (!row) { row = makeRow(t, resources); trkRows.set(t.id, row); }
+      else if (optsChanged) {
+        if (document.activeElement === row.sel) row.dirty = true; else fillOptions(row, resources);
+      }
+      const set = (el, txt) => { if (el.textContent !== txt) el.textContent = txt; };
+      set(row.name, t.identifier);
+      set(row.src, t.source_kind);
+      set(row.age, t.last_seen_at ? `${ageShort(t.last_seen_at)} ago` : 'never');
+      const has = t.last_lat != null;
+      row.zoom.hidden = !has;
+      row.pos.hidden = !has;
+      set(row.pos, pinnedTrackers.has(t.id) ? 'Unpin' : 'Pin');
+      if (trkList.children[i] !== row.li) trkList.insertBefore(row.li, trkList.children[i] || null);
+    });
+    trkEmpty.hidden = list.length > 0;
   }
 
   // --- search box (T20) ------------------------------------------------------------------------
@@ -329,7 +413,6 @@ export function mountMap(root, { store }) {
     store.on('cards', renderPins),
     store.on('trackers', renderTrackers),
   ];
-  trackerBtn.addEventListener('click', () => renderTrackers());
   const staleTimer = setInterval(() => { if (!document.hidden) renderResources(); }, 30000);
 
   renderRoutes(); renderMarkers(); renderResources(); renderPins(); renderTrackers();
@@ -338,6 +421,6 @@ export function mountMap(root, { store }) {
     map,
     panel,
     invalidate: () => map.invalidateSize(),
-    destroy() { offs.forEach((o) => o()); shownTrackers.clear(); clearInterval(staleTimer); clearInterval(pinTick); map.remove(); root.replaceChildren(); },
+    destroy() { offs.forEach((o) => o()); trkMarkers.clear(); clearInterval(staleTimer); clearInterval(pinTick); map.remove(); root.replaceChildren(); },
   };
 }
