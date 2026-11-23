@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
 
 from portal.api.deps import DbDep, NotifierDep, SettingsDep, client_ip
@@ -74,7 +74,8 @@ def submit(
 
 
 @router.get("/status/{status_token}", response_model=PortalStatusOut)
-def status(status_token: str, db: DbDep) -> PortalStatusOut:
+def status(status_token: str, db: DbDep, response: Response) -> PortalStatusOut:
+    response.headers["Cache-Control"] = "no-store"  # live position and stage: never cached
     out = requests.status_view(db, status_token, mirror.sag_position, utcnow())
     if out is None:
         raise HTTPException(404, "request not found")

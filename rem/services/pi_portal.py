@@ -254,7 +254,16 @@ def status_view(session: Session, status_token: str, now: datetime) -> PortalSta
     if card.status == CardStatus.ASSIGNED and rid is not None:
         pos = resource_position(session, event.id, rid)
         if pos is not None:
-            sag = SagPosition(lat=pos[0], lon=pos[1], last_seen_at=pos[2])
+            course = speed = None
+            stale_min = int((event.settings_json or {}).get("stale_tracker_min", 10))
+            seen = pos[2]
+            fresh = seen is not None and now - seen <= timedelta(minutes=stale_min)
+            if fresh and resource.last_course is not None and resource.last_speed is not None:
+                course = round(resource.last_course) % 360
+                speed = round(resource.last_speed, 1)
+            sag = SagPosition(
+                lat=pos[0], lon=pos[1], last_seen_at=pos[2], course=course, speed_mps=speed
+            )
     return build_status(
         event_name=event.name,
         net_control_phone=event.net_control_phone,

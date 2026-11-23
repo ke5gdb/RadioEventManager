@@ -69,5 +69,7 @@ def sag_position(session: Session, event_id: int, resource_id: int) -> SagPositi
             lat=res["lat"],
             lon=res["lon"],
             last_seen_at=datetime.fromisoformat(seen) if seen else None,
+            course=None if res.get("stale") else res.get("course"),
+            speed_mps=None if res.get("stale") else res.get("speed_mps"),
         )
     return None

@@ -180,6 +180,9 @@ class SagPosition(BaseModel):
     lat: float
     lon: float
     last_seen_at: datetime | None = None
+    # Only while the fix is fresh and moving (as on the public map); never an ETA.
+    course: float | None = None
+    speed_mps: float | None = None
 
 
 class PortalStatusOut(BaseModel):

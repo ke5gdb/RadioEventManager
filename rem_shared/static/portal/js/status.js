@@ -1,21 +1,28 @@
-// Portal request status page (T21), shared by the VPS and the Pi. Polls /api/portal/status/{token} every 15 s.
+// Portal request status page (T21), shared by the VPS and the Pi. Polls /api/portal/status/{token} (10 s, 5 s while a SAG is assigned).
 // While the stage is "assigned" it shows the SAG ("SAG 3 · driver Jane D. · white Ford pickup";
 // never a callsign) and a small map with the requester's pin and the SAG's last known position with
 // its age. No ETA, ever (ARCHITECTURE "Portal feedback"). No request/card number either: riders
 // don't need it; the bookmarkable /s/{token} URL is the link to keep.
 // "Request another SAG" opens a fresh form for the same event (request_url) with the requester's
 // phone and name carried over (saveCarry); "Your requests" lists this device's other requests.
-import { addBaseLayer, ageText, resourceIcon } from '/shared/js/maplayers.js';
+import { addBaseLayer, ageText, applyHeading, resourceIcon } from '/shared/js/maplayers.js';
 import { $, findRequest, getJSON, mountHistory, saveCarry, setPhone } from './common.js';
 
-const POLL_MS = 15000;
+// Poll every 10 s while the request is open, every 5 s while a SAG is assigned (position matters).
+// Paused while the tab is hidden; a fetch runs at once when it becomes visible. Failures keep the
+// last data on screen, show "Reconnecting...", and back off to at most 30 s.
+const POLL_OPEN_MS = 10000;
+const POLL_ASSIGNED_MS = 5000;
+const POLL_MAX_MS = 30000;
+const AGE_TICK_MS = 15000;
 const HISTORY_REFRESH_MS = 60000;
 const token = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
 let data = null;
 let map = null;
 let meLayer = null;
 let sagLayer = null;
-let fittedFor = null;
+let fittedOnce = false;
+let fittedWithSag = false;
 
 function fmtTime(iso, tz) {
   if (!iso) return '';
@@ -90,27 +97,49 @@ function renderMap() {
     map.setView(data.requester || [data.sag.lat, data.sag.lon], 14);
     addBaseLayer(L, map);
   }
-  if (meLayer) map.removeLayer(meLayer);
-  if (sagLayer) map.removeLayer(sagLayer);
-  meLayer = data.requester ? L.marker(data.requester).bindTooltip('Pickup spot').addTo(map) : null;
-  sagLayer = null;
-  const pts = [];
-  if (data.requester) pts.push(data.requester);
+  // Markers are created once and moved in place; the rider's pan and zoom are left alone.
+  if (data.requester) {
+    if (meLayer) meLayer.setLatLng(data.requester);
+    else meLayer = L.marker(data.requester).bindTooltip('Pickup spot').addTo(map);
+  } else if (meLayer) {
+    map.removeLayer(meLayer);
+    meLayer = null;
+  }
+  let sagAppeared = false;
   if (data.sag) {
     const ll = [data.sag.lat, data.sag.lon];
-    sagLayer = L.marker(ll, { icon: resourceIcon(L, { type: 'sag', name: data.sag_name || 'SAG' }) }).addTo(map);
-    pts.push(ll);
-    $('st-sag-age').textContent = `${data.sag_name || 'SAG'} position updated ${ageText(data.sag.last_seen_at)}.`;
-  } else {
-    $('st-sag-age').textContent = 'The SAG\'s position isn\'t available right now.';
+    const res = { type: 'sag', name: data.sag_name || 'SAG', course: data.sag.course, speed_mps: data.sag.speed_mps };
+    if (sagLayer) {
+      sagLayer.setLatLng(ll);
+      applyHeading(sagLayer.getElement(), res); // turn/show/hide the heading arrow in place
+    } else {
+      sagLayer = L.marker(ll, { icon: resourceIcon(L, res) }).addTo(map);
+      sagAppeared = true;
+    }
+  } else if (sagLayer) {
+    map.removeLayer(sagLayer);
+    sagLayer = null;
   }
-  const key = pts.length;
-  if (fittedFor !== key) {
-    fittedFor = key;
+  renderSagAge();
+  // Fit once when the pin first appears, and once when the SAG first appears; never again.
+  const pts = [];
+  if (data.requester) pts.push(data.requester);
+  if (data.sag) pts.push([data.sag.lat, data.sag.lon]);
+  if (!fittedOnce || (sagAppeared && !fittedWithSag)) {
+    fittedOnce = true;
+    if (data.sag) fittedWithSag = true;
     if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 16 });
-    else map.setView(pts[0], 15);
+    else if (pts.length) map.setView(pts[0], 15);
   }
   setTimeout(() => map.invalidateSize(), 0);
+}
+
+/** "SAG 3 position updated 2 min ago." Also re-run on a timer so the age keeps ticking. */
+function renderSagAge() {
+  if (!data || $('st-mapcard').hidden) return;
+  $('st-sag-age').textContent = data.sag
+    ? `${data.sag_name || 'SAG'} position updated ${ageText(data.sag.last_seen_at)}.`
+    : "The SAG's position isn't available right now.";
 }
 
 function render() {
@@ -139,27 +168,69 @@ function requestAnother() {
   location.href = `${data.request_url}#another`;
 }
 
+let timer = null;
+let failures = 0;
+let stopped = false; // complete, cancelled or not found: one final render, then no more polling
+let inFlight = false;
+
+function nextDelay() {
+  if (failures) return Math.min(POLL_MAX_MS, POLL_ASSIGNED_MS * 2 ** failures);
+  return data && data.stage === 'assigned' ? POLL_ASSIGNED_MS : POLL_OPEN_MS;
+}
+
+function schedule() {
+  clearTimeout(timer);
+  timer = null;
+  if (stopped || document.hidden) return;
+  timer = setTimeout(poll, nextDelay());
+}
+
 async function poll() {
+  clearTimeout(timer);
+  timer = null;
+  if (stopped || inFlight) return;
+  inFlight = true;
   try {
-    data = await getJSON(`/api/portal/status/${encodeURIComponent(token)}`);
+    const fresh = await getJSON(`/api/portal/status/${encodeURIComponent(token)}`);
+    failures = 0;
     $('st-offline').hidden = true;
-    render();
+    data = fresh;
+    try {
+      render();
+    } catch (err) {
+      console.error('status render failed', err); // a render bug must not look like a dead connection
+    }
+    if (data.stage === 'complete' || data.stage === 'cancelled') stopped = true;
   } catch (e) {
     if (e.status === 404) {
+      stopped = true;
       $('st-offline').hidden = true;
       $('st-main').hidden = true;
       $('st-details').hidden = true;
       $('st-mapcard').hidden = true;
       $('st-missing').hidden = false;
     } else {
-      $('st-offline').hidden = false;
+      failures += 1;
+      $('st-offline').hidden = false; // keep showing the last data
     }
+  } finally {
+    inFlight = false;
   }
-  const finished = data && (data.stage === 'complete' || data.stage === 'cancelled');
-  setTimeout(poll, finished ? POLL_MS * 4 : POLL_MS);
+  schedule();
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    clearTimeout(timer);
+    timer = null;
+  } else if (!stopped) {
+    poll();
+    refreshHistory();
+  }
+});
 
 $('st-another').addEventListener('click', requestAnother);
 const refreshHistory = mountHistory($('pt-history'), { current: token });
 setInterval(refreshHistory, HISTORY_REFRESH_MS);
+setInterval(renderSagAge, AGE_TICK_MS);
 poll();
