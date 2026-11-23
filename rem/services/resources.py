@@ -294,6 +294,62 @@ def list_trackers(
     return list(session.scalars(stmt.order_by(Tracker.id)))
 
 
+def refresh_resource_fix(
+    session: Session, resource: Resource, *, removed_tracker_id: int | None = None
+) -> bool:
+    """Recompute ``resource``'s last position from its currently assigned trackers.
+
+    The assigned tracker with the newest ``last_seen_at`` (and a position) wins ("most recent packet
+    across its trackers wins"). Altitude, course and speed come from that tracker's newest
+    ``positions`` row, since ``trackers`` only keeps lat/lon/seen. Returns True if the resource's
+    fix changed (the caller publishes ``resource.upsert``; this does not).
+
+    * Normal use (after an assign): the fix is only replaced by a strictly newer one, so a resource
+      never moves backwards in time. With no candidate nothing changes.
+    * ``removed_tracker_id`` (after an unassign or move away): if the resource's fix came from that
+      tracker, it is replaced by the best remaining tracker's fix even if that is older; if no
+      remaining tracker has a fix, the position is cleared (its whereabouts are unknown).
+      If the fix came from some other tracker it is left alone.
+    """
+    session.flush()  # make a just-changed tracker.resource_id visible to the query
+    best = session.scalar(
+        select(Tracker)
+        .where(
+            Tracker.resource_id == resource.id,
+            Tracker.last_seen_at.is_not(None),
+            Tracker.last_lat.is_not(None),
+            Tracker.last_lon.is_not(None),
+        )
+        .order_by(Tracker.last_seen_at.desc(), Tracker.id.desc())
+        .limit(1)
+    )
+    lost_source = removed_tracker_id is not None and resource.last_tracker_id == removed_tracker_id
+    if best is None:
+        if not lost_source:
+            return False
+        resource.last_lat = resource.last_lon = resource.last_alt_m = None
+        resource.last_course = resource.last_speed = None
+        resource.last_seen_at = resource.last_tracker_id = None
+        return True
+    if not lost_source and resource.last_seen_at is not None:
+        if best.last_seen_at <= resource.last_seen_at:
+            return False
+    pos = session.scalar(
+        select(Position)
+        .where(Position.tracker_id == best.id)
+        .order_by(Position.reported_at.desc(), Position.id.desc())
+        .limit(1)
+    )
+    resource.last_lat = best.last_lat
+    resource.last_lon = best.last_lon
+    resource.last_alt_m = pos.alt_m if pos else None
+    resource.last_course = pos.course if pos else None
+    resource.last_speed = pos.speed_mps if pos else None
+    resource.last_seen_at = best.last_seen_at
+    resource.last_tracker_id = best.id
+    return True
+
+
 def add_tracker(
     session: Session, resource_id: int, data: TrackerCreate, user_id: int | None
 ) -> Tracker:
@@ -327,6 +383,8 @@ def add_tracker(
     session.flush()
     _log(session, resource, f"Tracker {ident} assigned to {resource.name}", user_id)
     _publish_tracker(session, tracker)
+    if refresh_resource_fix(session, resource):
+        publish_resource(session, resource)
     return tracker
 
 
@@ -344,16 +402,20 @@ def reassign_tracker(
     if (old.id if old else None) == resource_id:
         return tracker
     tracker.resource_id = resource_id
-    if old is not None and old.last_tracker_id == tracker.id:
-        old.last_tracker_id = None  # its last position came from a tracker it no longer owns
     session.flush()
+    old_changed = old is not None and refresh_resource_fix(
+        session, old, removed_tracker_id=tracker.id
+    )
+    new_changed = new is not None and refresh_resource_fix(session, new)
     where = f"to {new.name}" if new else "(unassigned)"
     anchor = new or old
     if anchor is not None:
         _log(session, anchor, f"Tracker {tracker.identifier} moved {where}", user_id)
     _publish_tracker(session, tracker)
-    if old is not None:
+    if old is not None and old_changed:
         publish_resource(session, old)
+    if new is not None and new_changed:
+        publish_resource(session, new)
     return tracker
 
 
