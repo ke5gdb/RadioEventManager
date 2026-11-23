@@ -48,14 +48,21 @@ function radio(name, value, label, checked, onChange) {
 }
 
 function renderChoices() {
-  const groups = $('f-groups');
-  groups.replaceChildren(...info.choices.map((g) => radio('group', g.group, g.label, g.group === group, (v) => {
-    group = v;
-    subtype = null;
-    renderChoices();
-  })));
+  const options = $('f-options');
   const g = info.choices.find((c) => c.group === group);
-  $('f-options').replaceChildren(...(g ? g.options.map((o) => radio('subtype', o.value, o.label, o.value === subtype, (v) => { subtype = v; })) : []));
+  options.replaceChildren(...(g ? g.options.map((o) => radio('subtype', o.value, o.label, o.value === subtype, (v) => { subtype = v; })) : []));
+  // Put the sub-options directly under the chosen group, not after the whole group list.
+  const items = [];
+  for (const c of info.choices) {
+    items.push(radio('group', c.group, c.label, c.group === group, (v) => {
+      group = v;
+      subtype = null;
+      renderChoices();
+    }));
+    if (c.group === group) items.push(options);
+  }
+  $('f-groups').replaceChildren(...items);
+  options.hidden = !g;
   $('f-party-wrap').hidden = group !== 'ride';
 }
 
