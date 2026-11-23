@@ -85,6 +85,25 @@ def _is_stale(seen: datetime | None, now: datetime, stale_min: int) -> bool:
     return seen is None or now - seen > timedelta(minutes=stale_min)
 
 
+def _map_resource(r: Resource, now: datetime, stale_min: int, seats_used: int) -> MapResource:
+    stale = _is_stale(r.last_seen_at, now, stale_min)
+    moving = not stale and r.last_course is not None and r.last_speed is not None
+    return MapResource(
+        id=r.id,
+        name=r.name,
+        type=str(r.type),
+        label=r.label,
+        lat=r.last_lat,
+        lon=r.last_lon,
+        last_seen_at=r.last_seen_at,
+        stale=stale,
+        seats_total=r.seats_total,
+        seats_used=seats_used,
+        course=round(r.last_course) % 360 if moving else None,
+        speed_mps=round(r.last_speed, 1) if moving else None,
+    )
+
+
 def build_map_state(
     session: Session, event_id: int | None = None, now: datetime | None = None
 ) -> MapState:
@@ -117,21 +136,7 @@ def build_map_state(
             MapMarker(id=m.id, kind=str(m.kind), name=m.name, lat=m.lat, lon=m.lon, notes=m.notes)
             for m in markers
         ],
-        resources=[
-            MapResource(
-                id=r.id,
-                name=r.name,
-                type=str(r.type),
-                label=r.label,
-                lat=r.last_lat,
-                lon=r.last_lon,
-                last_seen_at=r.last_seen_at,
-                stale=_is_stale(r.last_seen_at, now, stale_min),
-                seats_total=r.seats_total,
-                seats_used=usage[r.id][0],
-            )
-            for r in resources
-        ],
+        resources=[_map_resource(r, now, stale_min, usage[r.id][0]) for r in resources],
         trackers=[
             MapTracker(
                 identifier=t.identifier,

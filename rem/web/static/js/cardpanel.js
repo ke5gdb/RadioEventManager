@@ -89,6 +89,7 @@ export function openAssignPicker(store, card) {
       layers.setResources(res.map((r) => ({
         id: r.id, name: r.name, type: r.type, label: r.name, lat: r.last_lat, lon: r.last_lon,
         last_seen_at: r.last_seen_at, stale: stale(r), seats_total: r.seats_total, seats_used: r.seats_used,
+        course: r.last_course, speed_mps: r.last_speed,
       })), { onClick: (r) => { if (r.id !== card.assigned_resource_id) pick(r.id); } });
       for (const r of res) {
         const m = layers.getResourceMarker(r.id);

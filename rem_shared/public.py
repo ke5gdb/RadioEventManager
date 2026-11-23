@@ -50,6 +50,9 @@ class MapResource(BaseModel):
     stale: bool = False
     seats_total: int | None = None
     seats_used: int = 0
+    # Direction of travel from the last fix; null when stale or not reported.
+    course: int | None = None
+    speed_mps: float | None = None
 
 
 class MapTracker(BaseModel):

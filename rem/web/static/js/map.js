@@ -16,7 +16,7 @@ import { openDialog } from '/static/js/ui.js';
 import { operatorName } from '/static/js/resname.js';
 import { openCardModal } from '/static/js/cardmodal.js';
 import {
-  addBaseLayer, createMapLayers, pinIcon, popupRows, ageText, resourceGlyph,
+  addBaseLayer, createMapLayers, pinIcon, popupRows, ageText, resourceGlyph, headingText,
 } from '/shared/js/maplayers.js';
 
 const PIN_COLOR = { requested: '#d98200', assigned: '#1d6fb8', in_route: '#2e8b57' };
@@ -49,6 +49,7 @@ export function mountMap(root, { store }) {
   const toPublic = (r) => ({
     id: r.id, name: r.name, type: r.type, label: r.label, lat: r.last_lat, lon: r.last_lon,
     last_seen_at: r.last_seen_at, stale: isStale(r), seats_total: r.seats_total, seats_used: r.seats_used,
+    course: r.last_course, speed_mps: r.last_speed,
   });
 
   function resourcePopup(pub) {
@@ -68,6 +69,7 @@ export function mountMap(root, { store }) {
       ['Last seen', ageText(r.last_seen_at)],
       ['Source', lastTracker ? `${lastTracker.source_kind} (${lastTracker.identifier})` : null],
       ['Speed', speed],
+      ['Heading', headingText(toPublic(r), u)],
       ['Trackers', trackers.length ? trackers.map((t) => `${t.identifier} (${ageShort(t.last_seen_at)} ago)`).join(', ') : 'none'],
     ];
     if (r.seats_total != null) rows.push(['Seats', `${r.seats_used}/${r.seats_total}`]);

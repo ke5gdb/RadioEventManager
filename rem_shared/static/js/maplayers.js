@@ -6,7 +6,8 @@
 //
 //   route    {id, name, color, visible?, length_m?, geometry: [[lat, lon], ...], cum_dist_m?: [...]}
 //   marker   {id, kind, name, lat, lon, notes?}
-//   resource {id, name, type, label?, lat, lon, last_seen_at, stale, seats_total, seats_used}
+//   resource {id, name, type, label?, lat, lon, last_seen_at, stale, seats_total, seats_used,
+//             course?, speed_mps?}   (course/speed_mps optional: with both present and moving, an arrow shows)
 //
 //   import { createMapLayers, addBaseLayer } from '/shared/js/maplayers.js';
 //   const map = L.map(el);
@@ -17,6 +18,40 @@
 // Leaflet is passed in (`L`) so this module works with whichever copy the page loaded.
 
 export const METERS_PER_MILE = 1609.344;
+
+// A direction-of-travel arrow shows only at or above this speed (5 mph), so a parked or crawling
+// vehicle's noisy course isn't drawn.
+export const HEADING_MIN_MPS = 2.2352;
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+/** Course in degrees (0-360) when the arrow should show, else null. Needs course AND speed, a
+ *  speed >= HEADING_MIN_MPS and a non-stale position. Public data without `course`/`speed_mps`
+ *  (e.g. the volunteer map) therefore never shows an arrow. */
+export function headingArrowAngle(r) {
+  if (!r || r.stale) return null;
+  const { course, speed_mps: speed } = r;
+  if (course == null || speed == null || !Number.isFinite(course) || !Number.isFinite(speed)) return null;
+  if (speed < HEADING_MIN_MPS) return null;
+  return ((course % 360) + 360) % 360;
+}
+
+/** "heading 270° (W) · 18 mph" (or km/h), or null when no arrow would show. */
+export function headingText(r, units = 'mi') {
+  const a = headingArrowAngle(r);
+  if (a == null) return null;
+  const dir = COMPASS[Math.round(a / 45) % 8];
+  const spd = units === 'km' ? `${Math.round(r.speed_mps * 3.6)} km/h` : `${Math.round(r.speed_mps * 2.23694)} mph`;
+  return `heading ${Math.round(a) % 360}° (${dir}) · ${spd}`;
+}
+
+/** Show/hide and rotate the arrow inside a resource marker element, in place. */
+export function applyHeading(root, r) {
+  const wrap = root?.querySelector?.('.ml-heading');
+  if (!wrap) return;
+  const a = headingArrowAngle(r);
+  wrap.style.display = a == null ? 'none' : 'block';
+  if (a != null) wrap.style.transform = `rotate(${a}deg)`;
+}
 
 // Default: the Pi's caching tile proxy (T19), which works offline from its cache. The credit line
 // comes from the Pi's REM_TILE_ATTRIBUTION (via /tiles/info.json) so it matches whatever tile
@@ -143,6 +178,11 @@ const CSS = `
 .ml-label { position: absolute; left: 30px; top: 4px; white-space: nowrap; font: 600 11px system-ui, sans-serif;
   background: rgba(255,255,255,.92); color: #123; border-radius: 3px; padding: 0 4px; box-shadow: 0 0 2px rgba(0,0,0,.4); }
 .ml-res.stale { opacity: .45; }
+.ml-heading { display: none; position: absolute; left: 0; top: 0; width: 28px; height: 28px; pointer-events: none; }
+.ml-heading i { position: absolute; left: 50%; top: -11px; margin-left: -6px; width: 0; height: 0;
+  border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid #fff; }
+.ml-heading i::after { content: ''; position: absolute; left: -4px; top: 3px; width: 0; height: 0;
+  border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid #111; }
 .ml-res .ml-badge { display: none; position: absolute; left: 30px; top: 18px; font: 700 9px system-ui, sans-serif;
   background: #b3261e; color: #fff; border-radius: 3px; padding: 0 3px; text-transform: uppercase; }
 .ml-res.stale .ml-badge { display: block; }
@@ -172,7 +212,10 @@ export function resourceIcon(L, r) {
   const root = el('div', 'ml-res' + (r.stale ? ' stale' : ''));
   const bubble = el('div', 'ml-bubble', glyph);
   bubble.style.background = color;
-  root.append(bubble, el('span', 'ml-label', r.label || r.name), el('span', 'ml-badge', 'stale'));
+  const heading = el('div', 'ml-heading');
+  heading.append(el('i'));
+  root.append(heading, bubble, el('span', 'ml-label', r.label || r.name), el('span', 'ml-badge', 'stale'));
+  applyHeading(root, r);
   return L.divIcon({ className: 'ml-ico', html: root, iconSize: [28, 28], iconAnchor: [14, 14] });
 }
 
@@ -209,10 +252,11 @@ export function popupRows(title, rows) {
   return root;
 }
 
-export function defaultResourcePopup(r) {
+export function defaultResourcePopup(r, units = 'mi') {
   const rows = [
     ['Type', r.type],
     ['Last seen', ageText(r.last_seen_at)],
+    ['Heading', headingText(r, units)],
   ];
   if (r.seats_total != null) rows.push(['Seats', `${r.seats_used ?? 0}/${r.seats_total}`]);
   const node = popupRows(r.name, rows);
@@ -363,7 +407,7 @@ export function createMapLayers(L, map, { units = 'mi', layerControl = true } = 
       let entry = resources.get(r.id);
       if (!entry) {
         const marker = L.marker([r.lat, r.lon], { icon: resourceIcon(L, r), keyboard: false, zIndexOffset: 500 });
-        marker.bindPopup(() => (resourceOpts.popup || defaultResourcePopup)(entry.data));
+        marker.bindPopup(() => (resourceOpts.popup || ((d) => defaultResourcePopup(d, units)))(entry.data));
         marker.on('click', () => resourceOpts.onClick?.(entry.data));
         marker.addTo(map);
         entry = { marker, data: r, sig };
@@ -372,6 +416,7 @@ export function createMapLayers(L, map, { units = 'mi', layerControl = true } = 
         entry.marker.setLatLng([r.lat, r.lon]);
         if (entry.sig !== sig) { entry.marker.setIcon(resourceIcon(L, r)); entry.sig = sig; }
         entry.data = r;
+        applyHeading(entry.marker.getElement(), r);
       }
     }
     for (const [id, e] of resources) {

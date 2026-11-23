@@ -561,3 +561,31 @@ def test_signature_ignores_as_of():
     assert content_signature(a) == content_signature(b)
     b.state.resources[0].lat = 1.0
     assert content_signature(a) != content_signature(b)
+
+
+# --- heading arrow data (course / speed_mps) -----------------------------------------------------
+
+
+def _set_fix(Session, sag_id: int, *, course, speed, age_s: int = 0) -> None:
+    with Session() as s, s.begin():
+        res = s.get(Resource, sag_id)
+        res.last_course, res.last_speed = course, speed
+        res.last_seen_at = utcnow() - timedelta(seconds=age_s)
+
+
+async def test_heading_reaches_vps_when_fresh_and_moving(rig, world, Session):
+    _set_fix(Session, world["sag"], course=269.6, speed=8.04)
+    await rig.push_map()
+    d = (await rig.vps_map()).json()
+    sag = next(x for x in d["resources"] if x["id"] == world["sag"])
+    assert (sag["course"], sag["speed_mps"]) == (270, 8.0)
+    sweep = next(x for x in d["resources"] if x["name"] == "Sweep")
+    assert sweep["course"] is None and sweep["speed_mps"] is None
+
+
+async def test_heading_null_when_stale(rig, world, Session):
+    _set_fix(Session, world["sag"], course=90.0, speed=9.0, age_s=3600)
+    await rig.push_map()
+    sag = next(x for x in (await rig.vps_map()).json()["resources"] if x["id"] == world["sag"])
+    assert sag["stale"] is True
+    assert sag["course"] is None and sag["speed_mps"] is None
