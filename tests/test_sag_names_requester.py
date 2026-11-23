@@ -191,10 +191,10 @@ def test_request_another_prefill_source_check():
         common_js.index("export function saveCarry") : common_js.index("export function takeCarry")
     ]
     assert "bib" not in carry.replace("never carried over", "")
-    # The labels say whose bib and whose phone it is.
-    assert "Rider's bib number" in request_js and "Your callback phone" in (
-        PORTAL / "request.html"
-    ).read_text(encoding="utf-8")
+    # Neutral labels (no "asking for someone else" checkbox): whose bib and whose phone it is.
+    request_html = (PORTAL / "request.html").read_text(encoding="utf-8")
+    assert "Rider's bib number" in request_html and "Your callback phone" in request_html
+    assert "f-other" not in request_html and "f-other" not in request_js
 
 
 def test_history_storage_is_guarded_and_capped():

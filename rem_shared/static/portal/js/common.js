@@ -108,7 +108,6 @@ export function saveCarry(entry) {
     at: Date.now(),
     phone: entry?.phone || '',
     name: entry?.name || '',
-    other: !!entry?.other,
     location: entry && (entry.lat != null || entry.loctext)
       ? { lat: entry.lat ?? null, lon: entry.lon ?? null, loctext: entry.loctext || '' } : null,
   };

@@ -2,10 +2,10 @@
 // rem_shared/portal.py). Token comes from the URL /e/{portal_token}.
 // Location: browser geolocation + a draggable pin; if that's denied, tap the map and/or describe it.
 // The bib is always the rider who needs help; the callback phone (and optional name) belong to
-// whoever fills in the form, who may be asking for someone else ("I'm asking for someone else").
-// "Request another SAG" on the status page opens this form with `#another`: the phone, name and
-// "someone else" choice are filled in from takeCarry(); the bib never is, and the earlier location
-// only when the user taps "Use same location as before".
+// whoever fills in the form (the labels are neutral: "Rider's bib", "Your name (if you're not the
+// rider)"). "Request another SAG" on the status page opens this form with `#another`: the phone
+// and name are filled in from takeCarry(); the bib never is, and the earlier location only when
+// the user taps "Use same location as before".
 import { addBaseLayer, createMapLayers } from '/shared/js/maplayers.js';
 import { $, errorText, getJSON, mountHistory, rememberRequest, setPhone, takeCarry } from './common.js';
 
@@ -64,18 +64,6 @@ function renderChoices() {
   $('f-groups').replaceChildren(...items);
   options.hidden = !g;
   $('f-party-wrap').hidden = group !== 'ride';
-}
-
-/** Labels for "asking for myself" vs "asking for someone else". */
-function applyWho() {
-  const other = $('f-other').checked;
-  $('f-bib-label').textContent = other ? "Rider's bib number" : 'Your bib number';
-  $('f-bib-hint').textContent = other ? 'The bib of the rider who needs help.' : 'The bib you are wearing.';
-  $('f-name-hint').textContent = other ? "Optional: so we know who we're calling" : 'Optional';
-  $('f-phone-hint').textContent = other
-    ? "We'll call you on this number (not the rider)."
-    : "We'll call this number if we need to reach you.";
-  $('f-where').textContent = other ? 'Where is the rider?' : 'Where are you?';
 }
 
 function setLocMsg(text, warn = false) {
@@ -167,7 +155,6 @@ function applyCarry() {
   if (!carry) return;
   $('f-phone').value = carry.phone || '';
   $('f-name').value = carry.name || '';
-  $('f-other').checked = !!carry.other;
   $('pt-another').hidden = false;
   const loc = carry.location;
   if (!loc) return;
@@ -202,12 +189,11 @@ function subtypeLabel(value) {
 async function submit(ev) {
   ev.preventDefault();
   formError('');
-  const other = $('f-other').checked;
   const bib = $('f-bib').value.trim();
   const name = $('f-name').value.trim();
   const phone = $('f-phone').value.trim();
   const locText = $('f-loctext').value.trim();
-  if (!bib) return formError(other ? "Please enter the rider's bib number." : 'Please enter your bib number.');
+  if (!bib) return formError("Please enter the rider's bib number.");
   if (phone.replace(/\D/g, '').length < 7) return formError('Please enter a phone number we can call back.');
   if (!subtype) return formError('Please choose what you need.');
   if (!pin && !locText) return formError('Please mark the spot on the map or describe the location.');
@@ -216,7 +202,6 @@ async function submit(ev) {
     bib,
     callback_phone: phone,
     requester_name: name || null,
-    for_someone_else: other,
     subtype,
     party_size: group === 'ride' ? Math.max(1, Math.min(10, parseInt($('f-party').value, 10) || 1)) : 1,
     description: $('f-desc').value.trim() || null,
@@ -250,7 +235,6 @@ async function submit(ev) {
       at: Date.now(),
       phone,
       name,
-      other,
       lat: body.lat,
       lon: body.lon,
       loctext: locText,
@@ -286,8 +270,6 @@ async function main() {
   initRoutes();
   initMap();
   applyCarry();
-  applyWho();
-  $('f-other').addEventListener('change', applyWho);
   $('f-locate').addEventListener('click', () => locate(true));
   $('pt-form').addEventListener('submit', submit);
   locate();
